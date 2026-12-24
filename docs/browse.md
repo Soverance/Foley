@@ -21,7 +21,9 @@ It works offline: no CDN, no build step, fonts bundled (Michroma, Barlow and Jet
 - **Analysis (right):** status and format, the folder path with **Copy**, the spectral overview image (with a playhead), a loudness gauge (integrated LUFS, short-term max, true peak, gain to the target), caption, tags with scores, **Similar sounds**, your shortlist note, readouts and band energy, and collapsible sections for licence, exact duplicates, ledger history, embedded metadata and the raw catalog record.
 - **Transport (bottom):** play/pause, restart and stop, a zoomable waveform you can click or drag to seek, **Loop**, **Autoplay** (play each sound as you select it), **Match loudness** with its gain readout, and master volume.
 
-**Match loudness** plays every clip at `[browse] loudness_target_lufs` (default -20 LUFS) so quiet and hot files audition at the same level, with the gain clamped to -24..+12 dB. It changes playback only. Files the browser cannot play natively (AIFF) are transcoded to WAV on the fly.
+**Match loudness** plays every clip at the target in the top bar, so quiet and hot files audition at the same level, with the gain clamped to -24..+12 dB. It changes playback only. Files the browser cannot play natively (AIFF) are transcoded to WAV on the fly.
+
+The target starts as `[browse] loudness_target_lufs` (default -20 LUFS) and can be changed in the top bar: click the value and type one (-60 to 0 LUFS; `18` means -18), or step it with `↑` `↓` or the wheel (1 LUFS, `Shift`: 0.1). `Enter` keeps it, `Esc` puts back what was there. Stepped values are heard at once. The browser remembers it; the arrow button beside it, or `Ctrl`-click on the value, goes back to the settings file's.
 
 The gear button switches the console decoration (corner brackets, rulers, dot grid) on or off and picks comfortable or compact rows; both are remembered per browser. Panes can be resized by dragging their edges.
 

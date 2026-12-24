@@ -128,6 +128,7 @@ const prefs = {
   autoplay: true, loop: false, match: true, volume: 80, folder: '', view: 'folder', fit: false,
   treeW: null, detailW: null, testIndex: -1, testText: '',
   hud: true, density: 'comfortable', acc: {}, // display: HUD decoration, row density, open detail sections
+  target: null, // loudness target set in the top bar, LUFS
 };
 try {
   const saved = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
@@ -192,7 +193,151 @@ const state = {
   shortlistNotes: new Map(), // id -> note
   similar: null, // {id, name, path, back: {view, folder, q}} while the list shows "Similar to"
 };
-const targetLufs = () => (state.status && isNum(state.status.loudness_target_lufs) ? state.status.loudness_target_lufs : -20);
+const fileTarget = () => (state.status && isNum(state.status.loudness_target_lufs) ? state.status.loudness_target_lufs : -20);
+const targetLufs = () => (isNum(prefs.target) ? prefs.target : fileTarget());
+
+// ------------------------------------------------------------------ loudness target (the value in the top bar)
+
+// The settings file's target holds until another value is typed or stepped into the top
+// bar. That one is remembered in this browser (prefs.target; null = the settings file).
+const TARGET_MIN = -60; // LUFS, the bottom of the loudness meters; the top is 0
+const UNDO_D = 'M9 6 5 10l4 4M5 10h9a5 5 0 0 1 0 10h-3';
+prefs.target = isNum(prefs.target) ? clamp(prefs.target, TARGET_MIN, 0) : null;
+
+// A typed level, or null if it is none. No target lies above 0 LUFS, so "18" means −18.
+function parseTarget(text) {
+  const t = text.replace(/lufs/i, '').replace(MINUS, '-').replace(',', '.').trim();
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t) ? -Math.abs(Number(t)) : null;
+}
+
+// One cell of the top bar, built once: a redraw of the status puts the other cells around
+// it, so a value being typed keeps its focus.
+const targetUI = {
+  el: null,
+  input: null,
+  off: null,
+  reset: null,
+  before: null, // prefs.target when the field got the focus: what Esc goes back to
+  typed: false, // the field holds text that is not taken yet
+  shown: null, // the target the rest of the page was last drawn with
+
+  cell() {
+    if (this.el) return this.el;
+    const input = h('input', { type: 'text', class: 'tedit', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Loudness-match target, LUFS' });
+    this.input = input;
+    this.off = h('small', { class: 'toff', text: 'off' });
+    this.reset = h('button', { type: 'button', class: 'treset', onclick: () => { this.toFile(); list.vp.focus({ preventScroll: true }); } }, icon(UNDO_D));
+    this.el = h('span', { class: 'tcell target' }, h('span', { class: 'tl', text: 'Target' }),
+      h('span', { class: 'tv' }, input, ' ', h('small', { text: 'LUFS' }), this.off, this.reset));
+    input.addEventListener('focus', () => { this.before = prefs.target; input.select(); });
+    input.addEventListener('mouseup', (e) => e.preventDefault()); // keeps what the focus selected
+    input.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.toFile(); }
+    });
+    input.addEventListener('input', () => { this.typed = true; this.fit(); });
+    input.addEventListener('blur', () => this.take());
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.step((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 1));
+        return;
+      }
+      if (e.key === 'Enter') this.take();
+      else if (e.key === 'Escape') this.cancel();
+      else return;
+      e.preventDefault();
+      list.vp.focus({ preventScroll: true });
+    });
+    // Only while it has the focus: a wheel passing over the top bar changes nothing.
+    input.addEventListener('wheel', (e) => {
+      const d = e.deltaY || e.deltaX; // Shift turns the wheel sideways
+      if (document.activeElement !== input || e.ctrlKey || !d) return;
+      e.preventDefault();
+      this.step((d < 0 ? 1 : -1) * (e.shiftKey ? 0.1 : 1));
+    }, { passive: false });
+    $('t-match').addEventListener('click', () => this.render()); // after the toggle's own listener
+    return this.el;
+  },
+
+  // Rebuilds the status line around the target's cell, which stays where it is.
+  place(line, cells) {
+    const at = cells.indexOf(this.el);
+    for (const n of [...line.childNodes]) if (n !== this.el) n.remove();
+    if (this.el.parentNode !== line) line.append(this.el);
+    this.el.before(...cells.slice(0, at));
+    this.el.after(...cells.slice(at + 1));
+    this.render();
+  },
+
+  fit() { this.input.style.width = `${Math.max(5, this.input.value.length)}ch`; },
+
+  render() {
+    const on = prefs.match;
+    if (!this.typed) this.input.value = neg(targetLufs());
+    this.fit();
+    this.el.classList.toggle('off', !on);
+    this.off.classList.toggle('hidden', on);
+    this.el.title = on ? 'Loudness-match target' : 'Loudness match is off: the target is not applied';
+    this.input.title = `${this.el.title}\nClick to type · ↑↓ 1 LUFS (Shift 0.1) · Ctrl+click: settings file`;
+    this.reset.classList.toggle('hidden', !isNum(prefs.target));
+    this.reset.title = `Back to the settings file: ${neg(fileTarget())} LUFS`;
+    this.reset.setAttribute('aria-label', this.reset.title);
+    if (targetLufs() !== this.shown) this.follow();
+  },
+
+  // Everything else that shows or uses the target: the gain in use and its gauge, the
+  // tick of the LUFS column, the loudness block and their tooltips.
+  follow() {
+    this.shown = targetLufs();
+    player.applyGain(false);
+    for (const [i, n] of list.nodes) {
+      const it = list.item(i);
+      const cell = n.querySelector('.cell-lufs');
+      if (!it || !cell) continue;
+      const fresh = lufsCell(it.lufs);
+      cell.title = fresh.title;
+      cell.querySelector('b').style.left = fresh.querySelector('b').style.left;
+    }
+    const d = detail.data;
+    const row = detail.id != null ? detail.row : null;
+    const f = (d && d.features) || {};
+    if (d) detail.renderLoud(f.lufs_integrated, f.lufs_short_max, f.true_peak_db, !!d.features);
+    else detail.renderLoud(row ? row.lufs : null, null, row ? row.true_peak_db : null, false);
+  },
+
+  set(v) {
+    const t = Math.round(clamp(v, TARGET_MIN, 0) * 10) / 10;
+    prefs.target = t === fileTarget() ? null : t;
+    savePrefs();
+    this.typed = false;
+    this.render();
+  },
+  take() {
+    if (!this.typed) return;
+    const v = parseTarget(this.input.value);
+    this.typed = false;
+    if (v == null) this.render(); // nonsense: the value stays
+    else this.set(v);
+  },
+  step(by) {
+    this.take();
+    this.set(targetLufs() + by);
+    this.input.select();
+  },
+  cancel() {
+    this.typed = false;
+    prefs.target = this.before;
+    savePrefs();
+    this.render();
+  },
+  toFile() {
+    this.typed = false;
+    prefs.target = null;
+    savePrefs();
+    this.render();
+  },
+};
 
 // ------------------------------------------------------------------ status
 
@@ -230,12 +375,12 @@ function renderStatus() {
   if (a.error) cells.push(tcell('Undecodable', fmtInt(a.error), 'warn', 'Files Foley could not decode'));
   if (a.missing) cells.push(tcell('Missing', fmtInt(a.missing), 'warn', 'Catalogued files no longer in the library'));
   if (a.pending) cells.push(tcell('Pending', fmtInt(a.pending), null, 'Files waiting for analysis'));
-  cells.push(tcell('Target', [neg(targetLufs()), ' ', h('small', { text: 'LUFS' })], null, 'Loudness-match target'));
+  cells.push(targetUI.cell());
   if (s.library_root) cells.push(tcell('Root', s.library_root, 'root', s.library_root));
   if (s.note) cells.push(tcell('Note', s.note, 'note', s.note));
   const line = $('status-line');
   line.classList.remove('offline');
-  line.replaceChildren(...cells);
+  targetUI.place(line, cells);
   $('root-count').textContent = fmtInt(a.active);
   setShortlistCount(s.shortlist_count);
   applyBrand(s.brand || {});
