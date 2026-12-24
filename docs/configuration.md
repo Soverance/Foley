@@ -63,7 +63,7 @@ Leave both unset to use what `foley eval --adopt` recorded in the catalog (see [
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `loudness_target_lufs` | `-20` | With **loudness match** on, the browser plays every clip at this integrated loudness so quiet and hot files audition at the same level. Playback gain only. |
+| `loudness_target_lufs` | `-20` | With **loudness match** on, the browser plays every clip at this integrated loudness so quiet and hot files audition at the same level. Playback gain only. The value can also be changed [in the top bar](browse.md#the-window); a browser that did so keeps its own until reset. |
 | `host` | `"127.0.0.1"` | Address `foley browse` listens on (`--host` overrides). `"0.0.0.0"` serves every interface. |
 | `port` | `8765` | Port (`--port` overrides). |
 | `allowed_hosts` | `[]` | Host names other machines will use to reach the server, such as `["foley.example.lan"]`. Requests are answered only when their `Host` header is localhost, a loopback IP, the bound address, one of these names (case-insensitive, port ignored) or, for a non-loopback bind, this machine's own name or IP. Anything else gets 403, which blocks DNS rebinding. |
