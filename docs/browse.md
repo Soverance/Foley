@@ -39,6 +39,14 @@ The Analysis pane lists the sounds closest to the selected one by CLAP audio emb
 
 ![Find similar](images/browse-find-similar.png)
 
+## Master volume
+
+The **Master** slider in the transport bar is a number from 0 to 127, as in MIDI, with its dB value beside it: 100 is 0 dB, 127 is the top and 0 is silence. Up to 100 the level is 40 x log10(number / 100) dB (80 is -3.9 dB); above 100 the steps are even, up to +12 or +6 dB at 127. The mark on the slider is at 100. It comes after **Match loudness**, so it can also make a quiet sound louder with matching off.
+
+The label at the slider's upper end shows the top, `+12` or `+6`; click it for the other. The loudness stays and the number moves (+4.4 dB is 110 with `+12`, 120 with `+6`); what is louder than +6 dB comes down to 127. A browser starts with [`[browse] volume_max_db`](configuration.md#browse) and then remembers its own.
+
+Drag or click the slider, use the wheel or the arrow keys on it, or click the number or the dB value and type one (`-inf` in dB is silence; a dB value is taken to the nearest number). `Enter` keeps it, `Esc` puts back what was there. `Ctrl`-click or a double-click on the slider goes back to 100. Dragging with `Shift` held moves it a tenth as far, for fine adjustment. The values show in the warning colour while the loaded sound, its true peak plus both gains, would pass 0 dBFS. A browser without Web Audio cannot boost: the slider then ends at 100.
+
 ## Shortlist and notes
 
 Star a sound (`S`, or the star button) to put it on the shortlist, and type a note such as "for the boss arena intro?" in the Analysis pane. Stars are stored in `shortlist.json` in the data folder, keyed by file content, so they survive moves and renames. Claude Code reads them with the MCP tool `get_shortlist`, which is the simplest way to hand your picks to it.

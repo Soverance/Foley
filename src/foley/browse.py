@@ -56,7 +56,8 @@ CONTRACT:
                                   the repo; the UI falls back to a neutral built-in mark.
         GET  /api/status          {library_root, assets: {active, missing, error, pending},
                                    note, has_tags, has_embeddings, shortlist_count,
-                                   loudness_target_lufs, scan: ScanScheduler.status:
+                                   loudness_target_lufs, volume_max_db (6 or 12),
+                                   scan: ScanScheduler.status:
                                    {running, enabled, next_run_at, last_completed_at,
                                    trigger, started_at, progress (latest log line)},
                                    semantic: {available, model, weight, embeddings,
@@ -885,6 +886,7 @@ class BrowseApp:
             "has_embeddings": has("embeddings"),
             "shortlist_count": len(self.shortlist.current()[1]),
             "loudness_target_lufs": float(self.cfg.browse_loudness_target_lufs),
+            "volume_max_db": self.cfg.browse_volume_max_db,
             "scan": self.scans.status(conn),
             "semantic": self.semantic_status(conn),
             "has_testset": self.cfg.testset is not None,

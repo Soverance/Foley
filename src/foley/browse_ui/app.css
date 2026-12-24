@@ -893,11 +893,24 @@ option { background: #0a1534; color: var(--ink); }
 .t-gain-note { font: 400 11.5px/1.35 var(--mono); color: var(--ink-2); }
 .t-gain-clamp { font: 400 10.5px var(--mono); color: var(--faint); }
 .t-vol-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
-.t-vol-val { font: 500 12px var(--mono); color: var(--ink); }
+.t-vol-fields { display: flex; gap: 8px; }
+.t-vol-head input { height: 16px; padding: 0; border: 0; border-bottom: 1px dashed rgba(95, 200, 255, .4); background: transparent; text-align: right; cursor: text; font: 500 12px var(--mono); }
+.t-vol-head input:hover { border-bottom-color: var(--cyan); }
+.t-vol-head input:focus { outline: 1px solid var(--cyan); outline-offset: -1px; background: var(--well); border-bottom-color: transparent; }
+.t-vol-head .t-vol-val { width: 4ch; color: var(--ink); }
+.t-vol-head .t-vol-db { width: 9ch; color: var(--muted); }
+.t-vol.clips .t-vol-head input { color: var(--warn); }
+.t-vol-row { display: flex; align-items: center; gap: 8px; }
+.t-vol-row .t-vol-bar { flex: 1; min-width: 0; }
+.t-vol-top { flex: none; width: 30px; height: 16px; padding: 0; border: 1px solid rgba(95, 200, 255, .25); background: transparent; color: var(--muted); cursor: pointer; font: 400 10px/14px var(--mono); }
+.t-vol-top:hover { color: var(--cyan); border-color: var(--cyan); }
+.vol-zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--ink); pointer-events: none; }
 .t-vol-bar { position: relative; height: 16px; }
 .vol-segs { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; height: 100%; pointer-events: none; }
 .vol-segs i { display: block; background: rgba(95, 212, 255, .08); clip-path: polygon(0 25%, 100% 0, 100% 100%, 0 100%); }
-.vol-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.vol-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; appearance: none; }
+.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 2px; height: 16px; }
+.vol-range::-moz-range-thumb { width: 2px; height: 16px; border: 0; }
 .t-vol-bar:has(.vol-range:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
 /* ------------------------------------------------------------------ overlays */
