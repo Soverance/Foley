@@ -67,6 +67,7 @@ Leave both unset to use what `foley eval --adopt` recorded in the catalog (see [
 | `host` | `"127.0.0.1"` | Address `foley browse` listens on (`--host` overrides). `"0.0.0.0"` serves every interface. |
 | `port` | `8765` | Port (`--port` overrides). |
 | `allowed_hosts` | `[]` | Host names other machines will use to reach the server, such as `["foley.example.lan"]`. Requests are answered only when their `Host` header is localhost, a loopback IP, the bound address, one of these names (case-insensitive, port ignored) or, for a non-loopback bind, this machine's own name or IP. Anything else gets 403, which blocks DNS rebinding. |
+| `volume_max_db` | `12` | The top of the browser's [master volume](browse.md#master-volume), `6` or `12` dB above unity. A browser starts with this one and then keeps what was chosen on the page. |
 | `brand_dir` | unset | Optional folder holding `logo.png` (round mark next to the product name, shown 30 px wide; about 128 px square is plenty) and `wordmark.png` (light-on-dark line under the name, shown 7 px tall). Either may be missing. Without it the UI shows a neutral mark. |
 
 Serving beyond your own machine has licence and security implications; read [browse.md](browse.md#serving-it-on-your-network) first.

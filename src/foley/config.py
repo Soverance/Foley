@@ -64,6 +64,7 @@ class Config:
     search_clap_model: str | None = None  # [search] clap_model (else meta, [models], default)
     search_blend_weight: float | None = None  # [search] blend_weight 0..1 (else meta, 0.5)
     browse_loudness_target_lufs: float = -20.0  # [browse] loudness_target_lufs
+    browse_volume_max_db: int = 12  # [browse] volume_max_db: the page's volume top, 6 or 12
     browse_host: str = "127.0.0.1"  # [browse] host
     browse_port: int = 8765  # [browse] port
     browse_allowed_hosts: list[str] = field(default_factory=list)  # [browse] allowed_hosts
@@ -183,6 +184,10 @@ def from_dict(data: dict, source: Path | None = None) -> Config:
     cfg.browse_loudness_target_lufs = float(
         browse.get("loudness_target_lufs", cfg.browse_loudness_target_lufs)
     )
+    top = browse.get("volume_max_db", cfg.browse_volume_max_db)
+    if isinstance(top, bool) or top not in (6, 12):
+        raise ConfigError(f"browse.volume_max_db must be 6 or 12, got {top!r}")
+    cfg.browse_volume_max_db = int(top)
     cfg.browse_host = str(browse.get("host", cfg.browse_host)).strip() or cfg.browse_host
     port = browse.get("port", cfg.browse_port)
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:

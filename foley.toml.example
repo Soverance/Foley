@@ -86,6 +86,10 @@ allowed_hosts = []
 # port = 80
 # allowed_hosts = ["foley.example.lan"]
 
+# The top of the browser's master volume: 6 or 12 dB above unity. A browser starts with
+# this one and then keeps what was chosen on the page.
+volume_max_db = 12
+
 # Optional branding for the browser's top bar, kept outside the repo: a folder that may
 # hold `logo.png` (the round mark next to the product name, shown 30 px wide, so about
 # 128 px square is plenty) and `wordmark.png` (a light-on-dark line under the name, shown

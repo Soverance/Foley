@@ -359,11 +359,21 @@
             <span class="t-gain-clamp">clamp −24…+12 dB</span>
           </div>
         </div>
-        <div class="t-vol">
-          <div class="t-vol-head"><label class="micro" for="t-volume">Master</label><span class="t-vol-val" id="t-volume-val">80</span></div>
-          <div class="t-vol-bar">
-            <div class="vol-segs" id="t-vol-segs" aria-hidden="true"></div>
-            <input type="range" id="t-volume" class="vol-range" min="0" max="100" step="1" value="80" aria-label="Master volume">
+        <div class="t-vol" id="t-vol">
+          <div class="t-vol-head">
+            <label class="micro" for="t-volume">Master</label>
+            <span class="t-vol-fields">
+              <input type="text" class="t-vol-val" id="t-volume-val" value="80" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Master volume, 0 to 127" title="0 to 127, 100 = 0 dB · click to type, ↑↓ or wheel to step · Ctrl+click: 100">
+              <input type="text" class="t-vol-db" id="t-volume-db" value="−3.9 dB" autocomplete="off" spellcheck="false" aria-label="Master volume in dB" title="Click to type dB, ↑↓ or wheel to step · Ctrl+click: 0 dB">
+            </span>
+          </div>
+          <div class="t-vol-row">
+            <div class="t-vol-bar">
+              <div class="vol-segs" id="t-vol-segs" aria-hidden="true"></div>
+              <b class="vol-zero" id="t-vol-zero" aria-hidden="true"></b>
+              <input type="range" id="t-volume" class="vol-range" min="0" max="127" step="1" value="80" aria-label="Master volume">
+            </div>
+            <button type="button" class="t-vol-top" id="t-vol-top">+12</button>
           </div>
         </div>
       </div>

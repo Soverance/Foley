@@ -124,6 +124,7 @@ def test_status(env):
     assert set(st["assets"]) == {"active", "missing", "error", "pending"}
     assert st["has_tags"] is False and st["has_embeddings"] is False
     assert st["loudness_target_lufs"] == -20.0
+    assert st["volume_max_db"] == 12
     assert isinstance(st["shortlist_count"], int) and "note" in st
     assert st["library_root"]
     assert set(st["scan"]) == {"running", "enabled", "next_run_at", "last_completed_at",
@@ -727,6 +728,18 @@ def test_config_reads_browse_table(tmp_path):
                 {"allowed_hosts": [1]}):
         with pytest.raises(config.ConfigError):
             config.from_dict({**base, "browse": bad})
+
+
+def test_config_reads_volume_max_db(tmp_path):
+    from foley import config
+
+    base = {"library": {"root": str(tmp_path / "lib")},
+            "storage": {"data_dir": str(tmp_path / "data")}}
+    assert config.from_dict(base).browse_volume_max_db == 12
+    assert config.from_dict({**base, "browse": {"volume_max_db": 6}}).browse_volume_max_db == 6
+    for bad in (0, 9, 24, "6", True):
+        with pytest.raises(config.ConfigError, match="volume_max_db"):
+            config.from_dict({**base, "browse": {"volume_max_db": bad}})
 
 
 # ----------------------------------------------------------------------------- scans

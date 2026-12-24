@@ -127,6 +127,7 @@ const PREF_KEY = 'foley.browse.prefs.v1';
 const prefs = {
   autoplay: true, loop: false, match: true, volume: 80, folder: '', view: 'folder', fit: false,
   treeW: null, detailW: null, testIndex: -1, testText: '',
+  volumeTop: null, // top of the master volume, +6 or +12 dB; null = the settings file's
   hud: true, density: 'comfortable', acc: {}, // display: HUD decoration, row density, open detail sections
 };
 try {
@@ -135,7 +136,8 @@ try {
     for (const k of Object.keys(prefs)) if (k in saved && typeof saved[k] === typeof prefs[k] || (k in saved && prefs[k] === null)) prefs[k] = saved[k];
   }
 } catch { /* storage unavailable */ }
-prefs.volume = clamp(Number(prefs.volume) || 0, 0, 100);
+prefs.volume = clamp(Math.round(Number(prefs.volume) || 0), 0, 127); // 100 = 0 dB, 127 = the top
+if (prefs.volumeTop !== 6 && prefs.volumeTop !== 12) prefs.volumeTop = null;
 if (prefs.density !== 'compact') prefs.density = 'comfortable';
 if (!prefs.acc || typeof prefs.acc !== 'object' || Array.isArray(prefs.acc)) prefs.acc = {};
 const savePrefs = debounce(() => {
@@ -241,6 +243,7 @@ function renderStatus() {
   applyBrand(s.brand || {});
   if (s.scan) scanUI.setState(s.scan);
   testUI.syncEnabled();
+  renderVolumeTop(); // the settings file says where the volume ends
 }
 
 // Optional studio branding from [browse] brand_dir (served at /brand/); else the neutral mark.
@@ -1080,6 +1083,7 @@ const player = {
         this.applyGain(true);
       } catch {
         this.ctx = false; // fall back to element volume (no boost possible)
+        syncToggles(); // the master volume now ends at 0 dB
         this.applyGain(true);
         return;
       }
@@ -1176,7 +1180,7 @@ const player = {
     const g = prefs.match ? this.computeGain() : null;
     this.gainDb = g;
     const lin = g == null ? 1 : Math.pow(10, g / 20);
-    const master = Math.pow(prefs.volume / 100, 2);
+    const master = Math.pow(10, volumeDb(volume()) / 20);
     if (this.ctx) {
       const t = this.ctx.currentTime;
       for (const [node, v] of [[this.matchNode, lin], [this.masterNode, master]]) {
@@ -1188,6 +1192,7 @@ const player = {
       audio.volume = clamp(lin * master, 0, 1);
     }
     renderGain();
+    renderClip();
   },
 };
 
@@ -2259,26 +2264,156 @@ function syncToggles() {
   $('t-loop').setAttribute('aria-pressed', prefs.loop ? 'true' : 'false');
   $('t-autoplay').setAttribute('aria-pressed', prefs.autoplay ? 'true' : 'false');
   $('t-match').setAttribute('aria-pressed', prefs.match ? 'true' : 'false');
-  $('t-volume').value = String(prefs.volume);
-  $('t-volume-val').textContent = String(Math.round(prefs.volume));
-  const lin = Math.pow(prefs.volume / 100, 2);
-  $('t-volume').title = `Master volume ${lin > 0 ? neg(20 * Math.log10(lin)) + ' dB' : 'muted'}`;
-  $('t-volume').setAttribute('aria-valuetext', `${Math.round(prefs.volume)}${lin > 0 ? `, ${neg(20 * Math.log10(lin))} dB` : ', muted'}`);
   renderVolume();
   audio.loop = prefs.loop;
 }
 
-// 20-segment master meter drawn over the (invisible, focusable) range input.
+// ------------------------------------------------------------------ master volume
+
+// A number 0..127 as in MIDI: 100 is 0 dB, 127 is the top (+12 or +6 dB), 0 is silence.
+// Up to 100 it follows the square curve it always had, so a stored volume sounds as
+// before; above, the steps are even in dB. It comes after the loudness-match gain.
+const VOL_UNITY = 100;
+const VOL_TOP = 127;
+const volumeTopDb = () => prefs.volumeTop || (state.status && state.status.volume_max_db === 6 ? 6 : 12);
+const volumeDb = (v) => (v > VOL_UNITY ? ((v - VOL_UNITY) * volumeTopDb()) / (VOL_TOP - VOL_UNITY) : v > 0 ? 40 * Math.log10(v / VOL_UNITY) : -Infinity);
+const volumeAt = (db) => (db > 0 ? VOL_UNITY + (db * (VOL_TOP - VOL_UNITY)) / volumeTopDb() : VOL_UNITY * Math.pow(10, db / 40));
+// The element's own volume cannot boost, so without Web Audio the volume ends at 0 dB.
+const volumeMax = () => (player.ctx === false ? VOL_UNITY : VOL_TOP);
+const volume = () => Math.min(prefs.volume, volumeMax());
+const fmtVolumeDb = (db) => `${db === -Infinity ? MINUS + '∞' : signed(Math.round(db * 10) / 10)} dB`;
+
+// The number, its dB value and a 20-segment meter drawn over the (invisible, focusable)
+// range input, with a mark at 0 dB and the boost above it in orange.
 function renderVolume() {
+  const v = volume();
+  const max = volumeMax();
+  const db = fmtVolumeDb(volumeDb(v));
+  const range = $('t-volume');
+  range.max = String(max);
+  range.value = String(v);
+  range.title = `Master volume ${v} (${db}) · Ctrl+click or double-click: ${VOL_UNITY} (0 dB)`;
+  range.setAttribute('aria-valuetext', `${v}, ${v ? db : 'muted'}`);
+  $('t-volume-val').value = String(v);
+  $('t-volume-db').value = db;
+  $('t-vol-zero').style.left = `${(VOL_UNITY / max) * 100}%`;
   const box = $('t-vol-segs');
   if (box.childElementCount !== 20) box.replaceChildren(...Array.from({ length: 20 }, () => h('i')));
-  const lit = Math.round(prefs.volume / 5);
+  const lit = v > 0 ? Math.max(1, Math.round((v / max) * 20)) : 0;
   [...box.children].forEach((seg, i) => {
     const on = i < lit;
-    const hot = i >= 17;
+    const hot = ((i + 0.5) / 20) * max > VOL_UNITY;
     seg.style.background = on ? (hot ? '#ff7a3d' : `rgba(95,212,255,${(0.4 + 0.6 * (i / 20)).toFixed(3)})`) : '';
     seg.style.boxShadow = on && i === lit - 1 ? `0 0 6px ${hot ? '#ff7a3d' : '#5fd4ff'}` : '';
   });
+  renderVolumeTop();
+}
+
+// The label at the slider's upper end: which top is in use, and the switch for the other.
+function renderVolumeTop() {
+  const b = $('t-vol-top');
+  const top = volumeTopDb();
+  b.textContent = `+${top}`;
+  b.title = `The volume goes up to +${top} dB. Click for +${top === 12 ? 6 : 12} dB`;
+  b.setAttribute('aria-label', b.title);
+  b.classList.toggle('hidden', player.ctx === false);
+}
+
+// The volume shows in the warning colour while the loaded sound would pass 0 dBFS: its
+// true peak plus the match gain plus the master.
+function renderClip() {
+  const { peak } = player.info;
+  let db = (player.gainDb || 0) + volumeDb(volume());
+  if (player.ctx === false) db = Math.min(0, db);
+  $('t-vol').classList.toggle('clips', player.id != null && isNum(peak) && peak + db > 0);
+}
+
+function showVolume() {
+  savePrefs();
+  syncToggles();
+  player.applyGain(false);
+}
+function setVolume(v) {
+  prefs.volume = clamp(Math.round(v), 0, volumeMax());
+  // A number above 100 means a loudness only together with its top: keep the two.
+  if (prefs.volume > VOL_UNITY) prefs.volumeTop = volumeTopDb();
+  showVolume();
+}
+// The other top: the loudness stays, as near as a whole number gets, and the number
+// moves. What is louder than the new top ends at it.
+function switchVolumeTop() {
+  const db = volumeDb(volume());
+  prefs.volumeTop = volumeTopDb() === 12 ? 6 : 12;
+  if (db > 0) prefs.volume = clamp(Math.round(volumeAt(db)), 0, VOL_TOP);
+  showVolume();
+}
+
+// What was typed as a number, or null if it is none.
+function parseVolume(text) {
+  const t = text.trim().replace(MINUS, '-').replace(',', '.');
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t) ? Number(t) : null;
+}
+// What was typed as dB, as a volume number (not rounded yet).
+function parseVolumeDb(text) {
+  const t = text.replace(/db/i, '').trim();
+  if (/^[-−]?\s*(∞|inf|oo)$/i.test(t)) return 0;
+  const db = parseVolume(t);
+  return db == null ? null : volumeAt(db);
+}
+
+// The number or the dB value, typed or stepped where it stands: Enter keeps it, Esc puts
+// back what was there. Arrows step the number in both.
+function wireVolumeField(input, parse) {
+  let before = 0; // the volume when the field got the focus
+  let typed = false; // the field holds text that is not taken yet
+  const take = () => {
+    if (!typed) return;
+    typed = false;
+    const v = parse(input.value);
+    if (v == null) renderVolume(); // nonsense: the value stays
+    else setVolume(v);
+  };
+  input.addEventListener('focus', () => { before = prefs.volume; input.select(); });
+  input.addEventListener('mouseup', (e) => e.preventDefault()); // keeps what the focus selected
+  input.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); typed = false; setVolume(VOL_UNITY); }
+  });
+  input.addEventListener('input', () => { typed = true; });
+  input.addEventListener('blur', take);
+  input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      take();
+      setVolume(volume() + (e.key === 'ArrowUp' ? 1 : -1));
+      input.select();
+      return;
+    }
+    if (e.key === 'Enter') take();
+    else if (e.key === 'Escape') { typed = false; prefs.volume = before; showVolume(); }
+    else return;
+    e.preventDefault();
+    list.vp.focus({ preventScroll: true });
+  });
+}
+
+function wireVolume() {
+  const range = $('t-volume');
+  range.addEventListener('input', () => setVolume(Number(range.value) || 0));
+  // As on a mixer's fader: Ctrl+click (or a double-click) goes back to 0 dB.
+  range.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setVolume(VOL_UNITY); }
+  });
+  range.addEventListener('dblclick', () => setVolume(VOL_UNITY));
+  $('t-vol').addEventListener('wheel', (e) => {
+    const d = e.deltaY || e.deltaX; // Shift turns the wheel sideways
+    if (e.ctrlKey || !d) return;
+    e.preventDefault();
+    setVolume(volume() + (d < 0 ? 1 : -1));
+  }, { passive: false });
+  $('t-vol-top').addEventListener('click', switchVolumeTop);
+  wireVolumeField($('t-volume-val'), parseVolume);
+  wireVolumeField($('t-volume-db'), parseVolumeDb);
 }
 
 // Display prefs: HUD decoration and row density.
@@ -2323,12 +2458,7 @@ function wireTransport() {
   $('t-loop').addEventListener('click', () => toggleLoop());
   $('t-autoplay').addEventListener('click', () => { prefs.autoplay = !prefs.autoplay; savePrefs(); syncToggles(); });
   $('t-match').addEventListener('click', () => { prefs.match = !prefs.match; savePrefs(); syncToggles(); player.applyGain(false); });
-  $('t-volume').addEventListener('input', (e) => {
-    prefs.volume = clamp(Number(e.target.value) || 0, 0, 100);
-    savePrefs();
-    syncToggles();
-    player.applyGain(false);
-  });
+  wireVolume();
   $('shortlist-btn').addEventListener('click', () => setShortlistView());
   $('root-btn').addEventListener('click', () => setFolder(''));
   $('help-btn').addEventListener('click', () => openHelp());
