@@ -45,7 +45,7 @@ The **Master** slider in the transport bar is a number from 0 to 127, as in MIDI
 
 The label at the slider's upper end shows the top, `+12` or `+6`; click it for the other. The loudness stays and the number moves (+4.4 dB is 110 with `+12`, 120 with `+6`); what is louder than +6 dB comes down to 127. A browser starts with [`[browse] volume_max_db`](configuration.md#browse) and then remembers its own.
 
-Drag or click the slider, use the wheel or the arrow keys on it, or click the number or the dB value and type one (`-inf` in dB is silence; a dB value is taken to the nearest number). `Enter` keeps it, `Esc` puts back what was there. `Ctrl`-click or a double-click on the slider goes back to 100. The values show in the warning colour while the loaded sound, its true peak plus both gains, would pass 0 dBFS. A browser without Web Audio cannot boost: the slider then ends at 100.
+Drag or click the slider, use the wheel or the arrow keys on it, or click the number or the dB value and type one (`-inf` in dB is silence; a dB value is taken to the nearest number). `Enter` keeps it, `Esc` puts back what was there. `Ctrl`-click or a double-click on the slider goes back to 100. Dragging with `Shift` held moves it a tenth as far, for fine adjustment. The values show in the warning colour while the loaded sound, its true peak plus both gains, would pass 0 dBFS. A browser without Web Audio cannot boost: the slider then ends at 100.
 
 ## Shortlist and notes
 

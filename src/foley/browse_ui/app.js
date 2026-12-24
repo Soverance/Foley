@@ -2397,9 +2397,44 @@ function wireVolumeField(input, parse) {
   });
 }
 
+// A slider dragged by the page instead of the browser, so that Shift can slow it to a tenth
+// per pixel. The drag counts on from where it stands: taking or letting go of Shift on the
+// way changes the pace and nothing else. set() gets a whole step as the slider would give
+// it, with Shift the exact place; value() is the exact place the value is at now.
+function wireFineDrag(range, value, set) {
+  // {x, at, fine}: the pointer's last x, the place on the slider it has got to, and the pace
+  let drag = null;
+  const perPixel = () => (Number(range.max) - Number(range.min)) / (range.getBoundingClientRect().width - 2); // 2px: the thumb
+  const move = (fine) => {
+    const at = clamp(drag.at, Number(range.min), Number(range.max));
+    if (fine) set(at, true);
+    else if (Math.round(at) !== Number(range.value)) set(Math.round(at), false);
+  };
+  range.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.pointerType === 'touch') return;
+    e.preventDefault();
+    range.focus({ preventScroll: true, focusVisible: false });
+    range.setPointerCapture(e.pointerId);
+    // A press jumps there, one with Shift does not.
+    const at = e.shiftKey ? value() : Number(range.min) + (e.clientX - range.getBoundingClientRect().left - 1) * perPixel();
+    drag = { x: e.clientX, at, fine: e.shiftKey };
+    if (!e.shiftKey) move(false);
+  });
+  range.addEventListener('pointermove', (e) => {
+    if (!drag || e.clientX === drag.x) return;
+    // On a change of pace it counts on from the value as it shows, not from the pointer.
+    if (e.shiftKey !== drag.fine) { drag.fine = e.shiftKey; drag.at = value(); }
+    drag.at += (e.clientX - drag.x) * perPixel() * (e.shiftKey ? 0.1 : 1);
+    drag.x = e.clientX;
+    move(e.shiftKey);
+  });
+  range.addEventListener('lostpointercapture', () => { drag = null; });
+}
+
 function wireVolume() {
   const range = $('t-volume');
   range.addEventListener('input', () => setVolume(Number(range.value) || 0));
+  wireFineDrag(range, volume, setVolume);
   // As on a mixer's fader: Ctrl+click (or a double-click) goes back to 0 dB.
   range.addEventListener('pointerdown', (e) => {
     if (e.button === 0 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setVolume(VOL_UNITY); }
